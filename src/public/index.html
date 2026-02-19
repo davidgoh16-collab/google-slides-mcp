@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Google Slides Presentation Generator</title>
+  <style>
+    body {
+      font-family: 'Google Sans', 'Roboto', Arial, sans-serif;
+      background-color: #f5f5f5;
+      height: 100vh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background-color: white;
+      padding: 10px 20px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+    }
+
+    h1 {
+      font-size: 20px;
+      color: #5f6368;
+      margin: 0;
+    }
+
+    #open-link {
+        text-decoration: none;
+        color: #1a73e8;
+        font-weight: 500;
+        display: none;
+    }
+
+    .main-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Chat Section */
+    .chat-section {
+      width: 400px;
+      background-color: white;
+      border-right: 1px solid #e0e0e0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-history {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+    }
+
+    .message {
+      margin-bottom: 15px;
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+
+    .message.user {
+      background-color: #1a73e8;
+      color: white;
+      margin-left: auto;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.ai {
+      background-color: #f1f3f4;
+      color: #202124;
+      margin-right: auto;
+      border-bottom-left-radius: 4px;
+    }
+
+    .input-area {
+      padding: 15px;
+      border-top: 1px solid #e0e0e0;
+      background-color: white;
+      display: flex;
+      align-items: center;
+    }
+
+    #prompt-input {
+      flex: 1;
+      height: 40px;
+      padding: 10px;
+      border: 1px solid #dadce0;
+      border-radius: 24px;
+      resize: none;
+      font-family: inherit;
+      font-size: 14px;
+      box-sizing: border-box;
+      outline: none;
+      margin-right: 10px;
+    }
+
+    #prompt-input:focus {
+      border-color: #1a73e8;
+      box-shadow: 0 0 0 1px #1a73e8;
+    }
+
+    #send-btn {
+      background-color: #1a73e8;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 24px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    #send-btn:hover {
+      background-color: #1558d6;
+    }
+
+    #send-btn:disabled {
+      background-color: #dadce0;
+      cursor: default;
+    }
+
+    /* Preview Section */
+    .preview-section {
+      flex: 1;
+      background-color: #e8eaed;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #5f6368;
+    }
+
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Google Slides Generator</h1>
+    <a id="open-link" href="#" target="_blank">Open in Google Slides</a>
+  </header>
+
+  <div class="main-container">
+    <div class="chat-section">
+      <div class="chat-history" id="chat-history">
+        <div class="message ai">Hi! I can create or modify Google Slides presentations for you. What would you like to build today?</div>
+      </div>
+      <div class="input-area">
+        <textarea id="prompt-input" placeholder="e.g., Create a presentation about AI in healthcare..."></textarea>
+        <button id="send-btn">Send</button>
+      </div>
+    </div>
+
+    <div class="preview-section" id="preview-section">
+      <div class="empty-state" id="empty-state">
+        <p>Your presentation preview will appear here.</p>
+      </div>
+      <iframe id="slides-frame"></iframe>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const promptInput = document.getElementById('prompt-input');
+      const sendBtn = document.getElementById('send-btn');
+      const chatHistory = document.getElementById('chat-history');
+      const emptyState = document.getElementById('empty-state');
+      const slidesFrame = document.getElementById('slides-frame');
+      const openLink = document.getElementById('open-link');
+
+      let currentPresentationId = null;
+
+      const appendMessage = (text, sender) => {
+        const div = document.createElement('div');
+        div.classList.add('message', sender);
+        div.textContent = text;
+        chatHistory.appendChild(div);
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+        return div;
+      };
+
+      const handleSend = async () => {
+        const prompt = promptInput.value.trim();
+        if (!prompt) return;
+
+        appendMessage(prompt, 'user');
+        promptInput.value = '';
+        sendBtn.disabled = true;
+
+        // Show loading state
+        const loadingDiv = appendMessage('Thinking...', 'ai');
+
+        try {
+          const response = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              prompt,
+              presentationId: currentPresentationId // Send ID if we have one
+            }),
+          });
+
+          const data = await response.json();
+
+          // Remove loading message
+          loadingDiv.remove();
+
+          if (!response.ok) {
+            throw new Error(data.error || 'Failed to process request');
+          }
+
+          // Update state
+          if (data.presentationId) {
+            currentPresentationId = data.presentationId;
+
+            // Update preview
+            emptyState.style.display = 'none';
+            slidesFrame.style.display = 'block';
+            openLink.style.display = 'inline-block';
+
+            // Construct embed URL
+            // Note: Google Slides embeds might require the presentation to be published or shared.
+            // However, since we are authenticated as the owner, if we are logged in to the browser it *might* work,
+            // or we might need to rely on the "Open in Google Slides" link for private docs.
+            // Using /embed/ is standard for published docs, but /presentation/d/ID/preview is better for private viewing if logged in.
+            const previewUrl = `https://docs.google.com/presentation/d/${currentPresentationId}/preview`;
+            slidesFrame.src = previewUrl;
+
+            openLink.href = data.url;
+          }
+
+          appendMessage(data.message || 'Done! I updated the presentation for you.', 'ai');
+
+        } catch (error) {
+          loadingDiv.remove();
+          appendMessage(`Error: ${error.message}`, 'ai');
+          console.error('Error:', error);
+        } finally {
+          sendBtn.disabled = false;
+        }
+      };
+
+      sendBtn.addEventListener('click', handleSend);
+
+      promptInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          handleSend();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
