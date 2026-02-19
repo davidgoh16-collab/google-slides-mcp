@@ -5,8 +5,9 @@
   "type": "module",
   "main": "build/index.js",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && cp -r src/public build/",
     "start": "node build/index.js",
+    "start:web": "node build/server.js",
     "lint": "eslint . --ext .ts",
     "get-token": "npm run build && node build/getRefreshToken.js"
   },
@@ -15,6 +16,7 @@
   "license": "ISC",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.9.0",
+    "express": "^5.2.1",
     "googleapis": "^148.0.0",
     "open": "^10.1.1",
     "server-destroy": "^1.0.1",
@@ -22,6 +24,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.8.0",
+    "@types/express": "^5.0.6",
     "@types/node": "^22.14.1",
     "@types/server-destroy": "^1.0.4",
     "eslint": "^9.8.0",
